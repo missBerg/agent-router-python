@@ -13,34 +13,34 @@ Please keep your company and areas up to date.
 
 - Arif Setiawan ([@arifsetiawan](https://github.com/arifsetiawan))
   - Company: Tetrate
-  - Area: Everything
+  - Area: Agent Router Python SDK
 - Takeshi Yoneda ([@mathetake](https://github.com/mathetake))
   - Company: Netflix
-  - Area: Everything
+  - Area: Agent Router Python SDK
 - Dan Sun ([@yuzisun](https://github.com/yuzisun))
   - Company: Bloomberg
-  - Area: Everything, focusing on enterprise integration & core LLM features
+  - Area: Agent Router Python SDK
 - Erica Hughberg ([@missBerg](https://github.com/missBerg))
   - Company: Tetrate
-  - Area: Documentation, WebSite, Community
+  - Area: Agent Router Python SDK
 - Aaron Choo ([@aabchoo](https://github.com/aabchoo))
   - Company: Bloomberg
-  - Area: Control Plane, Security Policy, Testing
+  - Area: Agent Router Python SDK
 - Yao Weng ([@wengyao04](https://github.com/wengyao04))
   - Company: Bloomberg
-  - Area: Control Plane, Testing
+  - Area: Agent Router Python SDK
 - Xunzhuo (Bit) Liu ([@Xunzhuo](https://github.com/Xunzhuo))
   - Company: AMD
-  - Area: Control Plane, Inference Pool & Gateway API Inference Extension
+  - Area: Agent Router Python SDK
 - Ignasi Barrera ([@nacx](https://github.com/nacx))
   - Company: Tetrate
-  - Area: Everything, with special focus on Security, MCP, aigw CLI (standalone mode)
+  - Area: Agent Router Python SDK
 - Johnu George ([@johnugeorge](https://github.com/johnugeorge))
   - Company: Nutanix
-  - Area: Enterprise features and integration, LLM features
+  - Area: Agent Router Python SDK
 - Gavrish Prabhu ([@gavrissh](https://github.com/gavrissh))
   - Company: Nutanix
-  - Area: Control plane, Testing
+  - Area: Agent Router Python SDK
 
 ## Reviewers
 
