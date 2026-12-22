@@ -2,10 +2,15 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## [Unreleased]
+
+### Changed
+
+- The local gateway package carries the published Agent Router `aigw` v1.3.0 (was v1.2.0). `THIRD_PARTY_NOTICES.txt` lists the Go modules in the new build.
 
 ### Fixed
 
+- OpenAI Agents SDK 0.28 agents run tools again after `install_as_litellm()`. 0.28 drops a response's tool calls unless they are LiteLLM's `ChatCompletionMessageToolCall`, so a non-streaming `Runner.run()` ended with no tool call and an empty `final_output`. The tool calls on responses and stream chunks now count as `litellm.types.utils.ChatCompletionMessageToolCall` and `ChatCompletionDeltaToolCall`, as in LiteLLM.
 - The local gateway works on a computer without IPv6, such as many containers. Its config named `::1` among the callers it answers; Envoy refuses that address where there is no IPv6 and dropped every route with it, so the gateway started and then answered each call with 404 (`NotFoundError`). The config now names `::1` only where the computer has IPv6.
 
 ## [0.1.0a12] - 2026-11-06
