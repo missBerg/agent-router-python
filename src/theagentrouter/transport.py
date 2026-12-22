@@ -309,6 +309,12 @@ def _named(chunk: ModelResponseStream, target: routing.Target) -> ModelResponseS
     return chunk
 
 
+def _chunks_of(line: str, parser: Any, target: routing.Target) -> list[ModelResponseStream]:
+    """The chunks one line of the event stream holds; none once the stream has said it is done."""
+    payload = None if parser.done else openai_format.sse_payload(line)
+    return [_named(chunk, target) for chunk in parser.feed(payload)] if payload else []
+
+
 # ---- routes ------------------------------------------------------------------------------------
 
 
@@ -414,14 +420,15 @@ def _stream_one(
                 raise exceptions.APIResponseValidationError(
                     "Expected a text/event-stream response", model=model, response=r
                 )
-            parser = _stream_parser(target)
-            for line in r.iter_lines():
-                payload = openai_format.sse_payload(line)
-                if payload:
-                    for chunk in parser.feed(payload):
-                        yield _named(chunk, target)
+            parser, lines = _stream_parser(target), openai_format.LineSplitter()
+            for text in r.iter_text():
+                for line in lines.feed(text):
+                    yield from _chunks_of(line, parser, target)
                 if parser.done:
                     break
+            else:
+                for line in lines.end():
+                    yield from _chunks_of(line, parser, target)
     except httpx.HTTPError as e:
         raise _wrap(e, target, model) from e
     except exceptions.APIError as e:
@@ -532,13 +539,17 @@ async def _astream_one(
                 raise exceptions.APIResponseValidationError(
                     "Expected a text/event-stream response", model=model, response=r
                 )
-            async for line in r.aiter_lines():
-                payload = openai_format.sse_payload(line)
-                if payload:
-                    for chunk in parser.feed(payload):
-                        yield _named(chunk, target)
+            lines = openai_format.LineSplitter()
+            async for text in r.aiter_text():
+                for line in lines.feed(text):
+                    for chunk in _chunks_of(line, parser, target):
+                        yield chunk
                 if parser.done:
                     break
+            else:
+                for line in lines.end():
+                    for chunk in _chunks_of(line, parser, target):
+                        yield chunk
     except httpx.HTTPError as e:
         raise _wrap(e, target, model) from e
     except exceptions.APIError as e:
