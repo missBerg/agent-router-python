@@ -192,6 +192,19 @@ def _endpoint(base: str) -> tuple[str, int, bool, str]:
     return parts.hostname or "", port, tls, parts.path.strip("/")
 
 
+def _ipv6() -> bool:
+    """Whether this computer has IPv6. Envoy asks the same way before it reads an IPv6 address.
+
+    Where it has none (many containers), Envoy refuses a config that names ``::1`` as a malformed
+    address and drops every route with it, so each call would get 404.
+    """
+    try:
+        socket.socket(socket.AF_INET6, socket.SOCK_STREAM).close()
+        return True
+    except OSError:
+        return False
+
+
 def _is_ip(host: str) -> bool:
     try:
         socket.inet_aton(host)
@@ -302,6 +315,8 @@ spec:
 {_RETRY_FAILED_CONNECTIONS}""",
     ]
     if local:
+        # No ::1 where the computer has no IPv6: Envoy would refuse the routes (see _ipv6), and no caller has it.
+        cidrs = "\n".join(f"            - {cidr}" for cidr in ("127.0.0.1/32", *(("::1/128",) if _ipv6() else ())))
         # The Host check stops a web page from reaching the gateway through DNS rebinding: the browser
         # connects from this computer, but sends the page's own name as the Host.
         docs.append(
@@ -322,8 +337,7 @@ spec:
         action: Allow
         principal:
           clientCIDRs:
-            - 127.0.0.1/32
-            - ::1/128
+{cidrs}
           headers:
             - name: host
               values:

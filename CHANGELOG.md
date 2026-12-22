@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The local gateway works on a computer without IPv6, such as many containers. Its config named `::1` among the callers it answers; Envoy refuses that address where there is no IPv6 and dropped every route with it, so the gateway started and then answered each call with 404 (`NotFoundError`). The config now names `::1` only where the computer has IPv6.
+
 ## [0.1.0a12] - 2026-11-06
 
 ### Changed
