@@ -11,6 +11,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Fixed
 
 - OpenAI Agents SDK 0.28 agents run tools again after `install_as_litellm()`. 0.28 drops a response's tool calls unless they are LiteLLM's `ChatCompletionMessageToolCall`, so a non-streaming `Runner.run()` ended with no tool call and an empty `final_output`. The tool calls on responses and stream chunks now count as `litellm.types.utils.ChatCompletionMessageToolCall` and `ChatCompletionDeltaToolCall`, as in LiteLLM.
+- A stream no longer fails when the model's text holds a Unicode line separator (U+2028, U+2029, U+0085 and the like), as text pasted from a web page or a document often does. The SDK cut the event stream at those characters, in the middle of an event, and `completion(stream=True)` and `acompletion(stream=True)` raised `APIResponseValidationError: Malformed event stream`. Only the line ends the event stream format names now end a line.
 
 ## [0.1.0a12] - 2026-11-06
 

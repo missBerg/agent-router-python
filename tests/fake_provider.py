@@ -8,6 +8,7 @@ Behaviour, for both formats:
 - model names starting with "err-" return errors: err-429, err-401, err-500, err-context, err-budget.
 - the model "slow-stream", streamed, sends 40 chunks 0.2 seconds apart.
 - the model "refuses-max-tokens" answers max_tokens with OpenAI's 400 for its newer models.
+Streams carry text outside ASCII as it is, not as \\u escapes, as the real providers send it.
 Every request is recorded in FakeProvider.requests as (path, headers, body).
 """
 
@@ -265,7 +266,8 @@ class FakeProvider:
                             },
                         )
                     payload = [
-                        f"data: {json.dumps({'id': 'chatcmpl-1', 'model': body['model'], **e})}\n\n" for e in events
+                        f"data: {json.dumps({'id': 'chatcmpl-1', 'model': body['model'], **e}, ensure_ascii=False)}\n\n"
+                        for e in events
                     ] + ["data: [DONE]\n\n"]
                     return self._sse(payload, 0.2 if body["model"].split("/")[-1] == "slow-stream" else 0.0)
                 message: dict[str, Any] = {"role": "assistant", "content": None if call else f"echo: {text}"}
@@ -444,7 +446,7 @@ class FakeProvider:
                         )
                     )
                     ev.append(("message_stop", {"type": "message_stop"}))
-                    return self._sse([f"event: {n}\ndata: {json.dumps(d)}\n\n" for n, d in ev])
+                    return self._sse([f"event: {n}\ndata: {json.dumps(d, ensure_ascii=False)}\n\n" for n, d in ev])
                 content: list[dict[str, Any]]
                 if call:
                     content = [

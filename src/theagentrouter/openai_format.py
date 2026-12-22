@@ -242,6 +242,30 @@ def iter_sse_data(lines: Iterator[str]) -> Iterator[str]:
             yield payload
 
 
+class LineSplitter:
+    """Lines of an event stream from its text as it arrives. Only ``\\n``, ``\\r\\n`` and ``\\r`` end a line.
+
+    httpx's iter_lines also breaks at U+2028, U+2029, U+0085 and other characters Python counts as
+    line ends. Providers send those inside a JSON string as they are, so a reply that held one was
+    cut in the middle of an event and the stream failed.
+    """
+
+    def __init__(self) -> None:
+        self.rest = ""
+
+    def feed(self, text: str) -> list[str]:
+        text = self.rest + text
+        # A \r at the end may be the first half of a \r\n that the next text completes.
+        held = "\r" if text.endswith("\r") else ""
+        *lines, self.rest = text[: len(text) - len(held)].replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        self.rest += held
+        return lines
+
+    def end(self) -> list[str]:
+        rest, self.rest = self.rest.rstrip("\r"), ""
+        return [rest] if rest else []
+
+
 def sse_payload(line: str) -> str | None:
     if line.startswith("data:"):
         return line[5:].strip() or None

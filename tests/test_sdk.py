@@ -173,6 +173,36 @@ def test_stream_error_raises(fake):
         list(theagentrouter.completion(model="openai/err-429", messages=HELLO, api_base=fake.url, stream=True))
 
 
+# Characters Python and httpx count as line ends, and the event stream format does not. Providers
+# send them inside a JSON string as they are.
+SEPARATORS = "one\u2028two\u2029three\x85four"
+
+
+@pytest.mark.parametrize("model", ["openai/gpt-4o-mini", "anthropic/claude-sonnet-4-5"])
+def test_a_stream_keeps_unicode_line_separators_in_the_text(fake, model):
+    said = [{"role": "user", "content": SEPARATORS}]
+    chunks = list(theagentrouter.completion(model=model, messages=said, api_base=fake.url, stream=True))
+    assert "".join(c.choices[0].delta.content or "" for c in chunks).rstrip(" ") == f"echo: {SEPARATORS}"
+    assert chunks[-1].choices[0].finish_reason == "stop"
+
+
+@pytest.mark.parametrize("model", ["openai/gpt-4o-mini", "anthropic/claude-sonnet-4-5"])
+async def test_an_async_stream_keeps_unicode_line_separators_in_the_text(fake, model):
+    said = [{"role": "user", "content": SEPARATORS}]
+    stream = await theagentrouter.acompletion(model=model, messages=said, api_base=fake.url, stream=True)
+    assert "".join([c.choices[0].delta.content or "" async for c in stream]).rstrip(" ") == f"echo: {SEPARATORS}"
+
+
+def test_event_stream_lines_end_only_where_the_format_says():
+    from theagentrouter.openai_format import LineSplitter
+
+    lines = LineSplitter()
+    # \r\n split across two reads is one line end; a \r alone is one too; U+2028 is text.
+    got = lines.feed("data: a\r") + lines.feed("\ndata: b\u2028c\rdata: d\n\nda") + lines.feed("ta: e")
+    assert got == ["data: a", "data: b\u2028c", "data: d", ""]
+    assert lines.end() == ["data: e"] and lines.end() == []
+
+
 def test_gateway_gets_the_requests_the_local_gateway_gets(fake, monkeypatch):
     # Same paths and formats as the local gateway, so one Agent Router config serves both.
     monkeypatch.setenv("AGENTROUTER_API_KEY", "gw-key")
