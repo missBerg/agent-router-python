@@ -32,13 +32,23 @@ TOOLS = [{"type": "function", "function": {"name": "lookup", "parameters": {"typ
 # ---- who can call the local gateway -------------------------------------------------------------
 
 
-def test_local_gateway_config_answers_only_this_computer(env):
+def test_local_gateway_config_answers_only_this_computer(env, monkeypatch):
+    monkeypatch.setattr(local_gateway, "_ipv6", lambda: True)
     config = local_gateway.config_yaml(["openai"], {"OPENAI_API_KEY": "k"}, port=1975, models=[])
     policy = next(d for d in config.split("\n---\n") if "kind: SecurityPolicy" in d)
     assert "defaultAction: Deny" in policy
     assert "- 127.0.0.1/32" in policy and "- ::1/128" in policy
     assert '- "127.0.0.1:1975"' in policy and '- "localhost:1975"' in policy and '- "[::1]:1975"' in policy
     assert "clientCIDRs" not in local_gateway.export_config(providers=["openai"])  # a server serves the network
+
+
+def test_local_gateway_config_names_no_ipv6_address_where_the_computer_has_none(env, monkeypatch):
+    # Envoy refuses "::1" as malformed on a computer without IPv6, and with it every route: each call got 404.
+    monkeypatch.setattr(local_gateway, "_ipv6", lambda: False)
+    config = local_gateway.config_yaml(["openai"], {"OPENAI_API_KEY": "k"}, port=1975, models=[])
+    policy = next(d for d in config.split("\n---\n") if "kind: SecurityPolicy" in d)
+    assert "clientCIDRs:\n            - 127.0.0.1/32\n          headers:" in policy
+    assert "::1/128" not in policy
 
 
 @pytest.mark.parametrize("exported", [False, True])
