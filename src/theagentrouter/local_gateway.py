@@ -66,12 +66,13 @@ XDS_PORT = 18000
 ENVOY_VERSION = "1.40.2"
 START_ATTEMPTS = 3  # a free port can be taken between choosing it and aigw binding it
 START_TIMEOUT = 180.0  # seconds; the first start may fetch Envoy
-LOCK_TIMEOUT = 30.0  # a start holds the lock for several seconds
 # Gateway API allows at most 16 rules in one route, and aigw adds one rule of its own to each
 # AIGatewayRoute, so the per-model rules are spread over several routes of at most 15.
 RULES_PER_ROUTE = 15
 LOOPBACK = ("127.0.0.1", "::1")
 BACKENDS_READY_TIMEOUT = 15.0  # seconds to wait for Envoy to look up every route's backends
+# The program that starts the gateway holds the lock throughout, so the others wait as long as a start may take.
+LOCK_TIMEOUT = START_TIMEOUT + BACKENDS_READY_TIMEOUT
 AZURE_API_VERSION = "2024-10-21"  # Azure OpenAI's generally available version; AZURE_API_VERSION overrides it
 
 # Providers the local gateway sets up. "keys": all must be set; "any": at least one must be set.
@@ -192,6 +193,15 @@ def _endpoint(base: str) -> tuple[str, int, bool, str]:
     tls = parts.scheme == "https"
     port = parts.port or (443 if tls else 80)
     return parts.hostname or "", port, tls, parts.path.strip("/")
+
+
+def _has_ipv6() -> bool:
+    """Whether this computer can open an IPv6 socket: the check Envoy makes before it accepts an IPv6 address."""
+    try:
+        socket.socket(socket.AF_INET6, socket.SOCK_STREAM).close()
+        return True
+    except OSError:
+        return False
 
 
 def _is_ip(host: str) -> bool:
@@ -322,6 +332,8 @@ spec:
     if local:
         # The Host check stops a web page from reaching the gateway through DNS rebinding: the browser
         # connects from this computer, but sends the page's own name as the Host.
+        # Without IPv6, Envoy refuses ::1 and with it every route, so each call would get 404.
+        ipv6 = "\n            - ::1/128" if _has_ipv6() else ""
         docs.append(
             f"""apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
@@ -340,8 +352,7 @@ spec:
         action: Allow
         principal:
           clientCIDRs:
-            - 127.0.0.1/32
-            - ::1/128
+            - 127.0.0.1/32{ipv6}
           headers:
             - name: host
               values:
@@ -803,6 +814,12 @@ def _backends_ready(admin: int, routes: dict) -> bool:
     return True
 
 
+def _rejected_routes(log_path: Path) -> str | None:
+    """Why Envoy refused the gateway's routes, or None. It listens all the same, and answers every call with 404."""
+    m = re.search(r"RouteConfiguration rejected: (.+)", log_path.read_text(errors="replace"))
+    return m.group(1).strip() if m else None
+
+
 def _alive(pid: int) -> bool:
     if pid <= 1:
         return False
@@ -1243,6 +1260,11 @@ def _launch(
                 # port chosen for the gateway, free until the listener binds it. The admin page would answer every call.
                 if _envoy_admin(log_path) == port:
                     raise _PortTaken(f"Envoy's admin page took port {port}, chosen for the local gateway")
+                # Envoy opens the port only once it has taken or refused the routes, so the log says by now.
+                if rejected := _rejected_routes(log_path):
+                    raise exceptions.APIConnectionError(
+                        f"the local gateway cannot serve calls: Envoy rejected its routes (log: {log_path}): {rejected}"
+                    )
                 return proc
             time.sleep(0.2)
         raise exceptions.Timeout(f"the local gateway did not start within {START_TIMEOUT:.0f}s (log: {log_path})")
