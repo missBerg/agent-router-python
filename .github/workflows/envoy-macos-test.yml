@@ -1,0 +1,45 @@
+name: Envoy on macOS (temporary test)
+
+on:
+  push:
+    branches: [test/envoy-macos]
+
+permissions:
+  contents: read
+
+jobs:
+  envoy:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26]
+        envoy: ["1.40.2"]
+    env:
+      V: ${{ matrix.envoy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install build pytest pytest-asyncio
+          python scripts/fetch_aigw.py
+          sed -i '' "s/^ENVOY_VERSION = .*/ENVOY_VERSION = \"$V\"/" src/theagentrouter/local_gateway.py
+          grep '^ENVOY_VERSION' src/theagentrouter/local_gateway.py
+          python -m build --wheel
+          python -m build --wheel local-gateway --outdir local-dist
+          pip install dist/*.whl local-dist/*.whl
+      - run: pytest tests/test_local_gateway.py tests/test_routes.py tests/test_embeddings.py tests/test_go_live.py --junitxml=r.xml
+      - run: python scripts/check_test_report.py r.xml
+      - name: Envoy binary facts
+        if: always()
+        run: |
+          sw_vers
+          for f in $(find ~/.local/share/aigw -name envoy -type f); do
+            echo "FILE $f"; "$f" --version
+            otool -l "$f" | grep -A4 LC_BUILD_VERSION
+            otool -L "$f" | grep c++
+            nm -m -u "$f" | grep -i "bad_function_call" || echo "no bad_function_call import"
+          done
