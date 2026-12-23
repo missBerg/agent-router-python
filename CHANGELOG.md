@@ -10,6 +10,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Fixed
 
+- Sync and async completion streams raise `APIConnectionError` when a choice ends without a finish reason or the provider sends only usage data.
 - OpenAI Agents SDK 0.28 agents run tools again after `install_as_litellm()`. 0.28 drops a response's tool calls unless they are LiteLLM's `ChatCompletionMessageToolCall`, so a non-streaming `Runner.run()` ended with no tool call and an empty `final_output`. The tool calls on responses and stream chunks now count as `litellm.types.utils.ChatCompletionMessageToolCall` and `ChatCompletionDeltaToolCall`, as in LiteLLM.
 - The local gateway runs the Envoy version the SDK chooses, 1.39.4, or the one in `ENVOY_VERSION`. With `aigw` v1.3.0 both were ignored and Envoy 1.40.2 ran. Envoy 1.40.0 does not start on macOS 14, and 1.40.2 imports the same system library symbols. `export_config()` names the version too, so a server no longer needs `ENVOY_VERSION` set.
 
