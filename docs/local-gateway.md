@@ -68,7 +68,7 @@ The local gateway runs the `aigw` release pinned in `local-gateway/aigw-release.
 
 **A failed connection is tried again.** A provider's name can resolve to an address that does not answer from your network. A `BackendTrafficPolicy` on the gateway retries a connection that failed, up to twice, because no request was sent on it. Routes have their own retry settings.
 
-**Configuration changes restart the gateway.** `aigw run` reads its config once, at start. The SDK restarts the shared gateway for a new route, a model name it has no rule for, or a provider whose key the caller has. A gateway started by another SDK version raises instead of being replaced, and a caller without the keys of the providers already running raises. In these two cases the gateway keeps running. A rotated provider key is detected and refused until the gateway is stopped with `local_gateway.stop()`.
+**Configuration changes restart the gateway.** `aigw run` reads its config once, at start. The SDK restarts the shared gateway for a new route, a model name it has no rule for, a provider whose key the caller has, or a route it runs without some of its models when the caller has their keys. A gateway started by another SDK version raises instead of being replaced, and a caller without the keys of the providers already running raises. In these two cases the gateway keeps running. A rotated provider key is detected and refused until the gateway is stopped with `local_gateway.stop()`.
 
 **No MCP session seed is set.** `aigw run` always starts an MCP proxy and logs a warning that its session seed is the public default. `aigw run` has no setting for the seed. The SDK configures no MCP servers, so nothing sits behind the proxy.
 
@@ -87,6 +87,8 @@ The SDK sends the model name as the caller wrote it (`bedrock/anthropic.claude-s
 ### Routes
 
 A route (`theagentrouter.route()`, or LiteLLM's `Router`) becomes **one `AIGatewayRoute`** matching the route's name, with its models as backends at priority 0, 1, … (one per tier, models in a tier at the same priority), and a `BackendTrafficPolicy` that tries each tier `attempts + 1` times before moving to the next. This is Agent Router's provider fallback, the way Agent Router Enterprise renders it. The SDK sends one request named after the route; the gateway does the retries and the fallback.
+
+**A model without credentials is left out.** Saved routes are shared by every program on the computer, so the program that starts the gateway may lack the key of a provider in one of them. The config then has the route without that provider's models, and `state.json` lists them (`routes_left_out`). When a program that has the key, and those of the providers already running, calls the route, the gateway restarts with the whole route. A route with no usable model is not in the config; a call to it raises `AuthenticationError`.
 
 **Every backend must be a hostname.** Under `aigw run`, a backend written as an IP address gets its endpoints over EDS, and the AI Gateway extension server then labels the whole rule with its **first** backend ([`theagentrouter/agent-router`](https://github.com/theagentrouter/agent-router) `internal/extensionserver/post_translate_modify.go`, the `LoadAssignment == nil` case). A fallback is then sent the first backend's model name and key, and the priorities are lost. The same providers written as `localhost` fall back correctly. So the config writes `127.0.0.1` and `::1` as `localhost`. A provider at another IP address cannot fall back correctly until this is fixed in Agent Router.
 
