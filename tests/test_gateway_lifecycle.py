@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
@@ -154,6 +155,29 @@ def test_start_lock_times_out_between_processes(env, monkeypatch):
         proc.terminate()
         proc.wait()
         proc.stdout.close()
+
+
+def test_the_start_lock_waits_as_long_as_a_start_may_take():
+    # A first start downloads Envoy while it holds the lock; parallel calls must not give up before it does.
+    assert local_gateway.LOCK_TIMEOUT >= local_gateway.START_TIMEOUT + local_gateway.BACKENDS_READY_TIMEOUT
+
+
+def test_parallel_first_calls_share_one_slow_start(env, monkeypatch):
+    # The real times in miniature: the start takes most of its limit.
+    ratio = local_gateway.LOCK_TIMEOUT / local_gateway.START_TIMEOUT
+    monkeypatch.setattr(local_gateway, "LOCK_TIMEOUT", ratio)
+    started = []
+
+    def start(providers, models, routes=None):
+        time.sleep(0.8)
+        started.append({"providers": providers, "models": models, "versions": local_gateway.versions()})
+        return started[0]
+
+    monkeypatch.setattr(local_gateway, "_start", start)
+    monkeypatch.setattr(local_gateway, "running", lambda: started[0] if started else None)
+    with ThreadPoolExecutor(3) as pool:
+        states = list(pool.map(local_gateway.ensure, ["openai/gpt-4o-mini"] * 3))
+    assert len(started) == 1 and all(state is started[0] for state in states)
 
 
 def test_runtime_symlink_is_rejected_before_start(env, tmp_path, monkeypatch):
