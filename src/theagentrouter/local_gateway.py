@@ -65,12 +65,13 @@ XDS_PORT = 18000
 ENVOY_VERSION = "1.40.2"
 START_ATTEMPTS = 3  # a free port can be taken between choosing it and aigw binding it
 START_TIMEOUT = 180.0  # seconds; the first start may fetch Envoy
-LOCK_TIMEOUT = 30.0  # a start holds the lock for several seconds
 # Gateway API allows at most 16 rules in one route, and aigw adds one rule of its own to each
 # AIGatewayRoute, so the per-model rules are spread over several routes of at most 15.
 RULES_PER_ROUTE = 15
 LOOPBACK = ("127.0.0.1", "::1")
 BACKENDS_READY_TIMEOUT = 15.0  # seconds to wait for Envoy to look up every route's backends
+# The program that starts the gateway holds the lock throughout, so the others wait as long as a start may take.
+LOCK_TIMEOUT = START_TIMEOUT + BACKENDS_READY_TIMEOUT
 AZURE_API_VERSION = "2024-10-21"  # Azure OpenAI's generally available version; AZURE_API_VERSION overrides it
 
 # Providers the local gateway sets up. "keys": all must be set; "any": at least one must be set.
