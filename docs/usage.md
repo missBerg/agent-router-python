@@ -430,8 +430,10 @@ Path("config.yaml").write_text(local_gateway.export_config(port=1975))
 ```sh
 export AGENTROUTER_API_KEY=...             # the server client key; set it on clients too
 AIGW=$(python -c "from theagentrouter_local_gateway import binary_path; print(binary_path())")
-ENVOY_VERSION=1.39.4 "$AIGW" run config.yaml   # provider keys come from the server environment
+"$AIGW" run config.yaml                    # provider keys come from the server environment
 ```
+
+The config names the Envoy version that the SDK's local gateway runs. Set `ENVOY_VERSION` on the server to run another one.
 
 What the file holds:
 

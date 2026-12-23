@@ -58,9 +58,10 @@ ADMIN_PORT = 0
 # Fixed inside aigw and Envoy Gateway; another aigw on the computer holds them (see _busy_internal).
 EXTPROC_PORT = 1061
 XDS_PORT = 18000
-# The Envoy that aigw downloads and runs. Without it aigw takes the newest release, which can need a
-# newer OS (Envoy 1.40.0 does not start on macOS 14). Envoy Gateway v1.9, inside aigw, targets 1.39.
-# ENVOY_VERSION in the environment overrides it.
+# The Envoy that aigw downloads and runs. Without it aigw takes the default of the Envoy Gateway inside it:
+# 1.40.2 for v1.10. Envoy 1.40.0 does not start on macOS 14, and the 1.40.2 build imports the same system
+# library symbols, some of which 1.39.4 does without. ENVOY_VERSION in the environment overrides it. aigw
+# does not read that variable when it is given a config, so the config names the version (see config_yaml).
 ENVOY_VERSION = "1.39.4"
 START_ATTEMPTS = 3  # a free port can be taken between choosing it and aigw binding it
 START_TIMEOUT = 180.0  # seconds; the first start may fetch Envoy
@@ -266,6 +267,17 @@ metadata:
   name: theagentrouter
 spec:
   controllerName: gateway.envoyproxy.io/gatewayclass-controller""",
+        # aigw fills in the variable, here and on a server that runs an exported config.
+        f"""apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: theagentrouter
+  namespace: default
+spec:
+  provider:
+    type: Host
+    host:
+      envoyVersion: "${{ENVOY_VERSION:-{ENVOY_VERSION}}}\"""",
         f"""apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -276,7 +288,12 @@ spec:
   listeners:
     - name: http
       protocol: HTTP
-      port: {port}""",
+      port: {port}
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: theagentrouter""",
         """apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: ClientTrafficPolicy
 metadata:
