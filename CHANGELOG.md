@@ -11,6 +11,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Fixed
 
 - OpenAI Agents SDK 0.28 agents run tools again after `install_as_litellm()`. 0.28 drops a response's tool calls unless they are LiteLLM's `ChatCompletionMessageToolCall`, so a non-streaming `Runner.run()` ended with no tool call and an empty `final_output`. The tool calls on responses and stream chunks now count as `litellm.types.utils.ChatCompletionMessageToolCall` and `ChatCompletionDeltaToolCall`, as in LiteLLM.
+- A saved route with a provider whose key is not set no longer blocks every call that starts the local gateway. The gateway leaves out the route's models that lack a key and the SDK warns once; the rest of the route works, as in LiteLLM's `Router`. A call to a route with no usable model raises `AuthenticationError` naming the route and the missing keys. A program that has the missing key restarts the gateway with the whole route when it calls it.
 
 ## [0.1.0a12] - 2026-11-06
 
